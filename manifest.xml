@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModManifest>
+  <ID>MarketplaceRequestsGreenScreen</ID>
+  <Name>有可交付委托时绿屏 / Green Screen When Marketplace Requests Are Deliverable</Name>
+  <Author>BrownSword</Author>
+  <ModVersion>1.0.0</ModVersion>
+  <Description><![CDATA[
+市场委托里有可以立刻交付的委托时，商店里市场委托入口的屏幕会整体变成游戏自带的绿色；没有可交付委托时恢复原色。
+
+判断完全使用游戏自身的可交付接口（与委托界面“交付”按钮相同的判断），不修改委托规则、奖励、库存或存档。点开后的市场委托界面不会变绿。
+
+When at least one Marketplace Request can be delivered, the marketplace request entry screen turns the game's own green. It returns to its original color when no request is deliverable.
+
+Deliverability is checked through the game's own API (the same check behind the request screen's deliver button); request rules, rewards, inventory and saves are untouched. The opened marketplace request interface is not tinted.
+  ]]></Description>
+  <GameVersions>
+    <Version>0.46D</Version>
+  </GameVersions>
+  <Prerequisites />
+  <Assemblies>
+    <Assembly>MarketplaceRequestsGreenScreen.dll</Assembly>
+  </Assemblies>
+  <Capabilities />
+</ModManifest>

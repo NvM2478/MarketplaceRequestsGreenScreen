@@ -1,0 +1,13 @@
+# .NET 构建产物
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# 工坊打包/上传临时目录
+.workshop/
+
+# 系统文件
+Thumbs.db
+.DS_Store
