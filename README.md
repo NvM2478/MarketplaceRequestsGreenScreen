@@ -2,6 +2,9 @@
 
 Probably Stolen（AppID 4348910）的原生 ModLoader Mod。
 
+- Steam 创意工坊：https://steamcommunity.com/sharedfiles/filedetails/?id=3842557106
+- 当前版本：1.0.0
+
 ## 功能
 
 市场委托里只要有**可以立刻交付**的委托，商店里市场委托入口的屏幕就会变成游戏自带的绿色；没有可交付委托时恢复原色。
