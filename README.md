@@ -3,7 +3,7 @@
 Probably Stolen（AppID 4348910）的原生 ModLoader Mod。
 
 - Steam 创意工坊：https://steamcommunity.com/sharedfiles/filedetails/?id=3842557106
-- 当前版本：1.0.0
+- 当前版本：1.0.1
 
 ## 功能
 
@@ -16,6 +16,10 @@ Probably Stolen（AppID 4348910）的原生 ModLoader Mod。
 - 只改入口屏幕；点开后的市场委托界面完全不改
 - 不修改原版通知提示、委托奖励、库存或存档
 - 绿色使用游戏自带的绿色
+
+## 已知限制
+
+- 与店铺装修类 Mod（如「深空当铺 · 月光夜间小店」）**冲突**：装修 Mod 对入口屏幕有状态校验（按 sprite 名识别），绿屏替换 sprite 会触发其整体回退（全店变回原版）；撤销绿屏或装修 Mod 任一即可恢复。本 Mod 对"替换 sprite 引用"型视觉 Mod 已做跟随兼容，但无法兼容"状态校验 + 失败回退"型装修 Mod。
 
 ## 需求
 

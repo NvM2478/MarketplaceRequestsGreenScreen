@@ -5,5 +5,5 @@ using System.Reflection;
 [assembly: AssemblyCompany("BrownSword")]
 [assembly: AssemblyProduct("MarketplaceRequestsGreenScreen")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 BrownSword")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]

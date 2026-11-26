@@ -3,7 +3,7 @@
   <ID>MarketplaceRequestsGreenScreen</ID>
   <Name>有可交付委托时绿屏 / Green Screen When Marketplace Requests Are Deliverable</Name>
   <Author>BrownSword</Author>
-  <ModVersion>1.0.0</ModVersion>
+  <ModVersion>1.0.1</ModVersion>
   <Description><![CDATA[
 市场委托里有可以立刻交付的委托时，商店里市场委托入口的屏幕会整体变成游戏自带的绿色；没有可交付委托时恢复原色。
 

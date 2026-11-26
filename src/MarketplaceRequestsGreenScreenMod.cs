@@ -1,5 +1,7 @@
+using System;
 using HarmonyLib;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace MarketplaceRequestsGreenScreen;
 
@@ -27,7 +29,15 @@ public sealed class MarketplaceRequestsGreenScreenMod : IMod
         }
 
         _harmony = new Harmony(HarmonyId);
-        _harmony.PatchAll(typeof(MarketplaceRequestsGreenScreenMod).Assembly);
+        try
+        {
+            _harmony.PatchAll(typeof(MarketplaceRequestsGreenScreenMod).Assembly);
+        }
+        catch (Exception ex)
+        {
+            // 补丁只负责即时刷新；失败时仍创建监视器，靠轮询与官方接口直调保住核心功能，且留日志可诊断。
+            ModLog.Warn("Harmony 补丁安装失败（目标方法缺失或被改动），绿屏仅依赖轮询刷新：" + ex);
+        }
 
         _watcherObject = new GameObject("MarketplaceRequestsGreenScreen.Watcher");
         Object.DontDestroyOnLoad(_watcherObject);

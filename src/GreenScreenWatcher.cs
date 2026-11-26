@@ -21,12 +21,17 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
     private Sprite? _originalNotifSprite;
     private Sprite? _greenSprite;
     private Sprite? _greenNotifSprite;
+    private Sprite? _sourceSprite;
+    private Sprite? _sourceNotifSprite;
+    private Sprite? _lastExternalSprite;
+    private Sprite? _lastExternalNotifSprite;
     private Color _originalColor = Color.white;
     private Color _originalNotifColor = Color.white;
     private bool _hasOriginal;
     private bool _applied;
     private bool _greenBuildFailed;
     private bool _missingLogged;
+    private bool _lostLogged;
     private Coroutine? _loop;
 
     internal static void RequestRefresh()
@@ -83,6 +88,12 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
             bool deliverable = DeliverableRequestQuery.HasDeliverableRequest(out string summary);
             if (deliverable == _applied)
             {
+                if (_applied)
+                {
+                    // 绿屏已应用：持续校验视觉是否被外部代码（皮肤 Mod、游戏本体高亮）覆盖，被覆盖则重新应用。
+                    EnsureApplied();
+                }
+
                 return;
             }
 
@@ -135,6 +146,12 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
 
         if (storePc == null)
         {
+            if (_hasOriginal && !_lostLogged)
+            {
+                _lostLogged = true;
+                ModLog.Info("入口对象丢失，持续查找中");
+            }
+
             ClearRenderer();
             return false;
         }
@@ -169,10 +186,13 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
             _originalColor = renderer.color;
             _originalNotifSprite = notifRenderer != null ? notifRenderer.sprite : null;
             _originalNotifColor = notifRenderer != null ? notifRenderer.color : Color.white;
+            _lastExternalSprite = renderer.sprite;
+            _lastExternalNotifSprite = notifRenderer != null ? notifRenderer.sprite : null;
             _hasOriginal = true;
             _applied = false;
             _greenBuildFailed = false;
             _missingLogged = false;
+            _lostLogged = false;
 
             string spriteName = renderer.sprite != null ? renderer.sprite.name : "<null>";
             string notifName = _originalNotifSprite != null ? _originalNotifSprite.name : "<null>";
@@ -184,7 +204,9 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
             return true;
         }
 
-        if (_originalSprite == null)
+        // 原贴图资源被卸载时 _originalSprite 变为假 null；但若当前 sprite 是我们生成的绿 sprite，
+        // 不能把它重拍成"原色"（否则恢复时永远恢复成绿色）。
+        if (_originalSprite == null && renderer.sprite != _greenSprite)
         {
             _originalSprite = renderer.sprite;
             _originalColor = renderer.color;
@@ -209,30 +231,8 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
             return;
         }
 
-        if (!_greenBuildFailed && _greenSprite == null && _originalSprite != null)
-        {
-            if (GreenSpriteFactory.TryCreate(_originalSprite, out Sprite? sprite, out string error))
-            {
-                _greenSprite = sprite;
-            }
-            else
-            {
-                _greenBuildFailed = true;
-                ModLog.Warn("入口绿色贴图生成失败，回退为整体染色：" + error);
-            }
-        }
-
-        if (_notifRenderer != null && _originalNotifSprite != null && _greenNotifSprite == null)
-        {
-            if (GreenSpriteFactory.TryCreate(_originalNotifSprite, out Sprite? sprite, out string error))
-            {
-                _greenNotifSprite = sprite;
-            }
-            else
-            {
-                ModLog.Warn("通知层绿色贴图生成失败，通知层保持原样：" + error);
-            }
-        }
+        EnsureGreenSprite();
+        EnsureNotifGreenSprite();
 
         if (_greenSprite != null)
         {
@@ -260,13 +260,159 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
         _applied = true;
     }
 
+    /// <summary>
+    /// 绿屏已应用期间的持续校验：发现 sprite/color 被外部代码（皮肤 Mod、游戏本体高亮等）改动时重新应用。
+    /// 外部接管 sprite 时基于新外观重新生成绿版（跟随叠加），而不是对抗性写回旧绿。
+    /// </summary>
+    private void EnsureApplied()
+    {
+        if (_renderer == null)
+        {
+            return;
+        }
+
+        if (_greenSprite != null)
+        {
+            if (_renderer.sprite != _greenSprite)
+            {
+                if (_renderer.sprite != null)
+                {
+                    _lastExternalSprite = _renderer.sprite;
+                    ModLog.Info("检测到入口视觉被外部接管，已基于新外观重新生成绿屏");
+                    EnsureGreenSprite();
+                }
+
+                if (_greenSprite != null)
+                {
+                    _renderer.sprite = _greenSprite;
+                    _renderer.color = _originalColor;
+                }
+                else
+                {
+                    // 基于新外观重新生成失败：保持外部 sprite，退回整体染色，不把入口置空。
+                    _renderer.color = Color.green;
+                }
+            }
+            else if (_renderer.color != _originalColor)
+            {
+                _renderer.color = _originalColor;
+                ModLog.Info("检测到入口颜色被外部修改，已重新应用绿屏配色");
+            }
+        }
+        else if (_greenBuildFailed && _renderer.color != Color.green)
+        {
+            // 无绿贴图时走整体染色回退；外部改色后重新染绿。
+            _renderer.color = Color.green;
+            ModLog.Info("检测到入口颜色被外部修改，已重新应用绿屏染色");
+        }
+
+        EnsureNotifApplied();
+    }
+
+    private void EnsureNotifApplied()
+    {
+        if (_notifRenderer == null)
+        {
+            return;
+        }
+
+        if (_greenNotifSprite != null)
+        {
+            if (_notifRenderer.sprite != _greenNotifSprite)
+            {
+                if (_notifRenderer.sprite != null)
+                {
+                    _lastExternalNotifSprite = _notifRenderer.sprite;
+                    ModLog.Info("检测到通知层视觉被外部接管，已基于新外观重新生成绿屏");
+                    EnsureNotifGreenSprite();
+                }
+
+                if (_greenNotifSprite != null)
+                {
+                    _notifRenderer.sprite = _greenNotifSprite;
+                    _notifRenderer.color = _originalNotifColor;
+                }
+                // 重新生成失败时保持外部外观原样（与首次生成的"通知层保持原样"语义一致）。
+            }
+            else if (_notifRenderer.color != _originalNotifColor)
+            {
+                _notifRenderer.color = _originalNotifColor;
+            }
+        }
+        else if (_greenSprite == null && _greenBuildFailed && _notifRenderer.color != Color.green)
+        {
+            // 主层和通知层都无绿贴图时通知层随主层一起染色。
+            _notifRenderer.color = Color.green;
+        }
+    }
+
+    /// <summary>
+    /// 确保主层绿 sprite 有效：无缓存或外部外观已变化时，以最新外观为来源重新生成。
+    /// </summary>
+    private void EnsureGreenSprite()
+    {
+        Sprite? source = _lastExternalSprite != null ? _lastExternalSprite : _originalSprite;
+        if (source == null || _greenBuildFailed)
+        {
+            return;
+        }
+
+        if (_greenSprite != null && _sourceSprite == source)
+        {
+            return;
+        }
+
+        DestroySprite(ref _greenSprite);
+        if (GreenSpriteFactory.TryCreate(source, out Sprite? sprite, out string error))
+        {
+            _greenSprite = sprite;
+            _sourceSprite = source;
+        }
+        else
+        {
+            _greenBuildFailed = true;
+            ModLog.Warn("入口绿色贴图生成失败，回退为整体染色：" + error);
+        }
+    }
+
+    /// <summary>
+    /// 确保通知层绿 sprite 有效：无缓存或外部外观已变化时，以最新外观为来源重新生成。
+    /// </summary>
+    private void EnsureNotifGreenSprite()
+    {
+        Sprite? source = _lastExternalNotifSprite != null ? _lastExternalNotifSprite : _originalNotifSprite;
+        if (_notifRenderer == null || source == null)
+        {
+            return;
+        }
+
+        if (_greenNotifSprite != null && _sourceNotifSprite == source)
+        {
+            return;
+        }
+
+        DestroySprite(ref _greenNotifSprite);
+        if (GreenSpriteFactory.TryCreate(source, out Sprite? sprite, out string error))
+        {
+            _greenNotifSprite = sprite;
+            _sourceNotifSprite = source;
+        }
+        else
+        {
+            ModLog.Warn("通知层绿色贴图生成失败，通知层保持原样：" + error);
+        }
+    }
+
     private void Restore()
     {
         if (_renderer != null && _hasOriginal)
         {
             try
             {
-                _renderer.sprite = _originalSprite;
+                // 写回最后观察到的外部外观（如皮肤 Mod 的皮肤），避免覆盖其他 Mod 的改动；
+                // 该记录若已被外部销毁（假 null，例如装修 Mod 回退流程中的短命 sprite），退回快照兜底，防止入口消失。
+                Sprite? restoreSprite = _lastExternalSprite != null ? _lastExternalSprite : _originalSprite;
+                _renderer.sprite = restoreSprite;
                 _renderer.color = _originalColor;
             }
             catch (Exception ex)
@@ -288,7 +434,8 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
 
         try
         {
-            _notifRenderer.sprite = _originalNotifSprite;
+            Sprite? restoreNotifSprite = _lastExternalNotifSprite != null ? _lastExternalNotifSprite : _originalNotifSprite;
+            _notifRenderer.sprite = restoreNotifSprite;
             _notifRenderer.color = _originalNotifColor;
         }
         catch (Exception ex)
@@ -316,6 +463,10 @@ internal sealed class GreenScreenWatcher : MonoBehaviour
         _notifRenderer = null;
         _originalSprite = null;
         _originalNotifSprite = null;
+        _sourceSprite = null;
+        _sourceNotifSprite = null;
+        _lastExternalSprite = null;
+        _lastExternalNotifSprite = null;
         _hasOriginal = false;
         _applied = false;
         _greenBuildFailed = false;

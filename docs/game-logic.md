@@ -88,6 +88,14 @@
 - 不改 `pc_alert` 感叹号提示。
 - 不改委托规则、奖励、库存、存档。
 
+## 8.5 与视觉类 Mod 的冲突分析与自愈机制（1.0.1 实测）
+
+玩家两类反馈：①有可交付委托时不绿屏；②装装修类 Mod 后提交任务、全店变回原版。根因与处理：
+
+- **机制 A（sprite 引用型视觉 Mod）**：对方替换 `renderer.sprite`。1.0.0 版绿屏应用后不校验（状态闩），被覆盖即失效，且 `Restore` 写回过期快照覆盖对方。**1.0.1 修复**：绿屏期间每 tick 校验（`EnsureApplied`），发现接管则基于新外观重新生成绿版（跟随叠加）；`Restore` 写回最后观察到的外部外观（假 null 时退回快照兜底，防止入口消失）。
+- **机制 B（状态校验型装修 Mod，实锤案例：月光夜间小店 `lanbao_shop_night_theme`）**：其 `fixtures.json` 把 `--Interactable/PC`、`pc_notif` 列为装修目标，`FixtureTheme.Tick` 按 `sprite.name == originalName` 校验；绿 sprite（`Sprite.Create` 无名）被判"Unrecognized fixture state"→ **异常 → 其自我回退全店**（`Restored ... reason=failure`，Player.log 实录）。绿屏每次切换 sprite（变绿/恢复）都会触发一次。**无法在本 Mod 侧兼容**（名字继承实验失败：对方认名后重新装修形成拉锯，且其回退流程中的短命 sprite 会污染恢复记录）；结论为互斥，README 已注明。彻底共存需覆盖层架构（不动原 sprite），复杂度不值得。
+- 日志诊断树：无本 Mod 日志=补丁未生效；无"入口已定位"=定位失败；有定位无翻转=判断链被劫持（查"检查可交付委托时异常"）；有"已变绿"但玩家说没绿=视觉被覆盖（1.0.1 起会自愈并打"检测到入口视觉被外部接管"日志）。
+
 ## 9. 日志与验证
 
 - 日志位置：`C:\Users\<用户名>\AppData\LocalLow\Questing Goose Studio\Probably Stolen\Player.log`
